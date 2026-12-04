@@ -2,7 +2,7 @@
 
 ## Fonction
 
-`supabase/functions/dispatch-events/index.ts` est le point d'entrée HTTP du worker. Il accepte uniquement POST et exige une clé secrète Supabase nommée **worker** via `@supabase/server` (`auth: "secret:worker"`). La vérification JWT de la passerelle est désactivée pour permettre l'authentification par clé secrète ; l'authentification est alors assurée dans le handler par le SDK.
+`supabase/functions/dispatch-events/index.ts` est le point d'entrée HTTP du worker. Il accepte uniquement POST et exige une clé secrète Supabase nommée **worker** via `@supabase/server@1.10.0` (`auth: "secret:worker"`). La vérification JWT de la passerelle est désactivée pour permettre l'authentification par clé secrète ; l'authentification est alors assurée dans le handler par le SDK.
 
 Aucune clé secrète ni clé de service n'est intégrée au dépôt ou au frontend.
 
