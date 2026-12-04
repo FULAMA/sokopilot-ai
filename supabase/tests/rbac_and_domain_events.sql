@@ -15,6 +15,22 @@ insert into public.organization_memberships(org_id,user_id,role) values
  ('aaaaaaaa-5100-5100-8100-000000000001','53000000-0000-4000-8000-000000000003','sales'),
  ('aaaaaaaa-5100-5100-8100-000000000001','54000000-0000-4000-8000-000000000004','manager'),
  ('bbbbbbbb-5200-5200-8200-000000000002','52000000-0000-4000-8000-000000000002','owner');
+
+set local role service_role;
+do $rbac_version$
+begin
+ begin
+  insert into public.integration_outbox(
+   org_id,event_type,event_version,producer_module,aggregate_type,aggregate_id,payload,idempotency_key
+  ) values (
+   'aaaaaaaa-5100-5100-8100-000000000001','crm.lead.created',2,'crm','lead','version-2',
+   '{"lead_id":"version-2","created_at":"2026-12-04T12:00:00Z"}','rbac-version-2-invalid'
+  );
+  raise exception 'An unregistered event version must be rejected';
+ exception when foreign_key_violation then null;
+ end;
+end $rbac_version$;
+reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','53000000-0000-4000-8000-000000000003',true);
 do $$
@@ -31,10 +47,24 @@ begin
  if not exists(select 1 from public.domain_event_catalog where event_type='sales.deal.won') then
   raise exception 'Expected sales event contract to exist';
  end if;
+
  if has_table_privilege(current_user,'public.integration_outbox','SELECT') then
   raise exception 'Browser role must not have SELECT privilege on the integration outbox';
  end if;
 end $$;
+do $manager_sensitive$
+begin
+ if exists (
+  select 1
+  from public.organization_roles r
+  join public.role_permissions rp on rp.org_id=r.org_id and rp.role_id=r.id
+  join public.permission_catalog p on p.code=rp.permission_code
+  where r.org_id='aaaaaaaa-5100-5100-8100-000000000001'
+    and r.code='manager' and p.is_sensitive
+ ) then
+  raise exception 'Default manager role must not receive sensitive permissions';
+ end if;
+end $manager_sensitive$;
 select set_config('request.jwt.claim.sub','54000000-0000-4000-8000-000000000004',true);
 do $$
 declare v_custom_role uuid;
