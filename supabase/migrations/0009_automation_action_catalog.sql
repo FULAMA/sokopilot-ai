@@ -4,7 +4,7 @@ begin;
 
 create table public.automation_action_catalog (
   action_code text not null
-    check (action_code ~ '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,4}$'),
+    check (action_code ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,4}$'),
   action_version integer not null check (action_version > 0),
   owner_module text not null references public.business_modules(code) on delete restrict,
   required_permission_code text not null references public.permission_catalog(code) on delete restrict,
