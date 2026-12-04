@@ -210,7 +210,7 @@ begin
         raise exception 'Stale % lead must create no opportunity and be acknowledged',v_stale_status;
       end if;
     end loop;
-end $;
+end $$;
 reset role;
 
 set local role authenticated;
