@@ -43,6 +43,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0005_event_dispatcher.sql
       - name: Apply Sales to Finance vertical slice
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0006_sales_finance_vertical_slice.sql
+      - name: Apply CRM to Sales vertical slice
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0007_crm_sales_opportunity_slice.sql
       - name: Verify schema and security controls
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/verify_schema.sql
       - name: Run two-tenant RLS regression tests
@@ -55,3 +57,5 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/event_dispatcher.sql
       - name: Run Sales to Finance vertical slice tests
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/sales_finance_vertical_slice.sql
+      - name: Run CRM to Sales vertical slice tests
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/crm_sales_opportunity_slice.sql
