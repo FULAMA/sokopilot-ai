@@ -24,4 +24,4 @@ jobs:
       - name: Type check
         run: deno check supabase/functions/dispatch-events/index.ts
       - name: Unit tests
-        run: deno test --allow-none supabase/functions/_shared/event-worker_test.ts
+        run: deno test supabase/functions/_shared/event-worker_test.ts
