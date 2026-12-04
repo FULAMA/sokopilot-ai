@@ -50,7 +50,18 @@ The following project-level setup is intentionally not performed by this reposit
 5. Configure an asymmetric JWT signing key and test OAuth-issued tokens against the MCP endpoint and existing RLS policies.
 6. Deploy only after the project owner confirms the target Supabase project and its migration state.
 
-The current Floot-hosted interface is still a local-storage demonstration and is not yet an authenticated consent application. Do not point the OAuth Site URL at it until the consent route and real user sign-in flow are implemented and verified.
+The main application remains a local-storage demonstration. A dedicated `/oauth/consent` React route now exists on this branch. It authenticates with Supabase Auth using the project's public publishable key, keeps the short-lived session in `sessionStorage`, refreshes it when needed, retrieves the authorization request, and submits explicit approve/deny decisions. The route does not read or write business data. The production host must serve the SPA entry point for `/oauth/consent` (rewrite/fallback to `index.html`) before it can be used as the OAuth Site URL. The login screen currently supports email/password; add and test other identity providers separately if required.
+
+## Frontend consent route
+
+- Route: `/oauth/consent?authorization_id=<id>`.
+- Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from `.env.example`.
+- Only the public publishable key may be exposed in the browser. Never use `service_role` or secret keys in `VITE_*` variables.
+- The page uses Supabase Auth's documented endpoints: password token, refresh token, `GET /oauth/authorizations/{id}`, and `POST /oauth/authorizations/{id}/consent`.
+- OAuth login tokens are stored in `sessionStorage`, not the app's local demo repository. Passwords are not persisted.
+- The page clearly displays the requesting client, redirect URI, requested standard scopes, the two current read-only MCP capabilities, and the absence of write tools.
+- OAuth standard scopes are identity claims, not custom MCP permissions. RLS remains the data authorization boundary.
+- Dynamic client registration remains disabled by default; enable it only after a review of client approval and redirect URI restrictions.
 
 ## Local checks
 
