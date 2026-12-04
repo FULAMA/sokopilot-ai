@@ -155,8 +155,14 @@ create policy role_permissions_manage_custom_admin on public.role_permissions fo
 create policy membership_roles_read_member on public.membership_roles for select to authenticated
  using (private.is_org_member(org_id));
 create policy membership_roles_manage_admin on public.membership_roles for all to authenticated
- using (private.has_org_role(org_id,array['owner','manager']::public.app_role[]))
- with check (private.has_org_role(org_id,array['owner','manager']::public.app_role[])
+ using (private.has_org_role(org_id,array['owner']::public.app_role[])
+   or (private.has_org_role(org_id,array['manager']::public.app_role[])
+     and exists(select 1 from public.organization_roles r where r.org_id=membership_roles.org_id
+       and r.id=membership_roles.role_id and r.code<>'owner')))
+ with check ((private.has_org_role(org_id,array['owner']::public.app_role[])
+   or (private.has_org_role(org_id,array['manager']::public.app_role[])
+     and exists(select 1 from public.organization_roles r where r.org_id=membership_roles.org_id
+       and r.id=membership_roles.role_id and r.code<>'owner')))
  and (assigned_by is null or assigned_by=auth.uid()));
 grant select on public.permission_catalog to authenticated;
 grant select,insert,update,delete on public.organization_roles,public.role_permissions,public.membership_roles to authenticated;
@@ -220,6 +226,44 @@ begin
  return new;
 end;
 $$;
+
+create or replace function private.validate_outbox_event()
+returns trigger language plpgsql set search_path = ''
+as $
+declare
+ v_producer text;
+ v_required jsonb;
+ v_missing text;
+begin
+ select producer_module,payload_schema->'required'
+ into v_producer,v_required
+ from public.domain_event_catalog
+ where event_type=new.event_type and is_active;
+ if not found then
+  raise exception 'Unknown or inactive domain event type' using errcode='23503';
+ end if;
+ if v_producer is distinct from new.producer_module then
+  raise exception 'Outbox producer does not own this event contract' using errcode='23514';
+ end if;
+ if not exists(select 1 from public.organization_modules
+   where org_id=new.org_id and module_code=new.producer_module and is_enabled) then
+  raise exception 'Producer module is not enabled for this organization' using errcode='23514';
+ end if;
+ if jsonb_typeof(v_required)='array' then
+  select string_agg(k,', ') into v_missing
+  from jsonb_array_elements_text(v_required) as required_key(k)
+  where not (new.payload ? k);
+  if v_missing is not null then
+   raise exception 'Missing required event payload keys: %',v_missing using errcode='23514';
+  end if;
+ end if;
+ return new;
+end;
+$;
+create trigger integration_outbox_validate before insert on public.integration_outbox
+ for each row execute function private.validate_outbox_event();
+revoke all on function private.validate_outbox_event() from public,anon,authenticated;
+
 create trigger integration_outbox_envelope_immutable before update on public.integration_outbox
  for each row execute function private.guard_outbox_envelope();
 revoke all on function private.guard_outbox_envelope() from public,anon,authenticated;
@@ -236,7 +280,11 @@ create policy module_event_subscriptions_manage_admin on public.module_event_sub
  and (created_by is null or created_by=auth.uid())
  and exists(select 1 from public.organization_modules om
   where om.org_id=module_event_subscriptions.org_id
-  and om.module_code=module_event_subscriptions.subscriber_module and om.is_enabled));
+  and om.module_code=module_event_subscriptions.subscriber_module and om.is_enabled)
+ and exists(select 1 from public.domain_event_catalog ec
+  join public.organization_modules producer on producer.org_id=module_event_subscriptions.org_id
+   and producer.module_code=ec.producer_module and producer.is_enabled
+  where ec.event_type=module_event_subscriptions.event_type and ec.is_active));
 grant select on public.domain_event_catalog,module_event_subscriptions to authenticated;
 grant all on public.domain_event_catalog,module_event_subscriptions,integration_outbox to service_role;
 revoke all on public.integration_outbox from public,anon,authenticated;
