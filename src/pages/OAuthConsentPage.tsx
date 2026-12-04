@@ -173,7 +173,16 @@ export function OAuthConsentPage() {
             <p className="mt-2 text-sm leading-6 text-slate-400">Vérifiez l’application demandeuse et choisissez explicitement de l’autoriser ou de refuser son accès.</p>
           </header>
           <div className="space-y-6 px-7 py-7">
-            {loading ? <p className="text-sm text-slate-400">Vérification de la session et de la demande…</p> : !session ? (
+            {loading ? <p className="text-sm text-slate-400">Vérification de la session et de la demande…</p> : session && !details && error ? (
+              <div className="space-y-4">
+                <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{error}</p>
+                <button onClick={() => { setError(''); setBusy(true); loadDetails(session).catch(cause => setError(cause instanceof Error ? cause.message : 'Chargement impossible.')).finally(() => setBusy(false)); }}
+                  disabled={busy} className="w-full rounded-xl bg-teal-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">
+                  {busy ? 'Chargement…' : 'Réessayer'}
+                </button>
+                <button onClick={changeAccount} className="w-full rounded-xl border border-slate-700 px-4 py-3 text-sm text-slate-200 hover:bg-slate-800">Changer de compte</button>
+              </div>
+            ) : !session ? (
               <form onSubmit={login} className="space-y-4">
                 <div>
                   <label htmlFor="oauth-email" className="mb-2 block text-sm font-medium text-slate-300">Adresse e-mail</label>
