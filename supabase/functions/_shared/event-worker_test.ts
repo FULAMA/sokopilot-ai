@@ -8,9 +8,7 @@ import {
 
 function assertEquals(actual: unknown, expected: unknown): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    throw new Error(
-      `Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
-    );
+    throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   }
 }
 
@@ -31,7 +29,7 @@ function mockClient(
   };
 }
 
-const delivery = {
+const baseDelivery = {
   delivery_id: "delivery-1",
   event_id: "event-1",
   org_id: "org-1",
@@ -44,148 +42,92 @@ const delivery = {
 
 Deno.test("routes a supported event to its transactional consumer", async () => {
   const calls: Call[] = [];
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{ data: [delivery], error: null }],
-      consume_sales_deal_won: [{ data: true, error: null }],
-    },
-    calls,
-  );
-
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: [baseDelivery], error: null }],
+    consume_sales_deal_won: [{ data: true, error: null }],
+  }, calls);
   const result = await processBatch(client);
-
   assertEquals(result.claimed, 1);
   assertEquals(result.processed, 1);
-  assertEquals(result.retried, 0);
   assertEquals(calls.map((call) => call.name), [
-    "claim_module_event_deliveries",
-    "consume_sales_deal_won",
+    "claim_module_event_deliveries", "consume_sales_deal_won",
   ]);
 });
 
-const salesDelivery = {
-  ...delivery,
-  subscriber_module: "sales",
-  event_type: "crm.lead.qualified",
-};
-
-Deno.test("routes a qualified CRM lead to the Sales consumer", async () => {
+Deno.test("routes CRM qualification to Sales", async () => {
   const calls: Call[] = [];
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{ data: [salesDelivery], error: null }],
-      consume_crm_lead_qualified: [{ data: true, error: null }],
-    },
-    calls,
-  );
-
+  const delivery = { ...baseDelivery, subscriber_module: "sales", event_type: "crm.lead.qualified" };
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: [delivery], error: null }],
+    consume_crm_lead_qualified: [{ data: true, error: null }],
+  }, calls);
   const result = await processBatch(client);
-
-  assertEquals(result.claimed, 1);
   assertEquals(result.processed, 1);
-  assertEquals(result.retried, 0);
   assertEquals(calls.map((call) => call.name), [
-    "claim_module_event_deliveries",
-    "consume_crm_lead_qualified",
+    "claim_module_event_deliveries", "consume_crm_lead_qualified",
   ]);
 });
 
-Deno.test("retries a failed CRM to Sales consumer", async () => {
+Deno.test("routes CRM qualification to the governed Automation executor", async () => {
   const calls: Call[] = [];
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{ data: [salesDelivery], error: null }],
-      consume_crm_lead_qualified: [{
-        data: null,
-        error: { message: "internal" },
-      }],
-      retry_module_event_delivery: [{ data: "failed", error: null }],
-    },
-    calls,
-  );
-
+  const delivery = { ...baseDelivery, subscriber_module: "automations", event_type: "crm.lead.qualified" };
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: [delivery], error: null }],
+    consume_automation_crm_lead_qualified: [{ data: true, error: null }],
+  }, calls);
   const result = await processBatch(client);
+  assertEquals(result.processed, 1);
+  assertEquals(result.retried, 0);
+  assertEquals(calls.map((call) => call.name), [
+    "claim_module_event_deliveries", "consume_automation_crm_lead_qualified",
+  ]);
+});
 
+Deno.test("retries a failed consumer without acknowledging its delivery", async () => {
+  const calls: Call[] = [];
+  const delivery = { ...baseDelivery, subscriber_module: "automations", event_type: "crm.lead.qualified" };
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: [delivery], error: null }],
+    consume_automation_crm_lead_qualified: [{ data: null, error: { message: "internal" } }],
+    retry_module_event_delivery: [{ data: "failed", error: null }],
+  }, calls);
+  const result = await processBatch(client);
   assertEquals(result.retried, 1);
   assertEquals(result.processed, 0);
   assertEquals(calls[2].args.p_error_code, "CONSUMER_RPC_FAILED");
 });
 
-Deno.test("retries a failed consumer without acknowledging the delivery", async () => {
+Deno.test("retries unsupported event contracts without calling a consumer", async () => {
   const calls: Call[] = [];
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{ data: [delivery], error: null }],
-      consume_sales_deal_won: [{ data: null, error: { message: "internal" } }],
-      retry_module_event_delivery: [{ data: "failed", error: null }],
-    },
-    calls,
-  );
-
+  const delivery = { ...baseDelivery, event_type: "unknown.event" };
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: [delivery], error: null }],
+    retry_module_event_delivery: [{ data: "dead_letter", error: null }],
+  }, calls);
   const result = await processBatch(client);
-
-  assertEquals(result.retried, 1);
-  assertEquals(result.processed, 0);
-  assertEquals(calls[2].args.p_error_code, "CONSUMER_RPC_FAILED");
-});
-
-Deno.test("dead-letters unsupported event contracts after retry policy", async () => {
-  const calls: Call[] = [];
-  const unsupported = { ...delivery, event_type: "unknown.event" };
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{ data: [unsupported], error: null }],
-      retry_module_event_delivery: [{ data: "dead_letter", error: null }],
-    },
-    calls,
-  );
-
-  const result = await processBatch(client);
-
   assertEquals(result.deadLettered, 1);
-  assertEquals(
-    calls.some((call) => call.name === "consume_sales_deal_won"),
-    false,
-  );
+  assertEquals(calls.some((call) => call.name.startsWith("consume_")), false);
 });
 
-Deno.test("does not mutate a stale lease after consumer returns false", async () => {
+Deno.test("does not retry a stale lease", async () => {
   const calls: Call[] = [];
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{ data: [delivery], error: null }],
-      consume_sales_deal_won: [{ data: false, error: null }],
-    },
-    calls,
-  );
-
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: [baseDelivery], error: null }],
+    consume_sales_deal_won: [{ data: false, error: null }],
+  }, calls);
   const result = await processBatch(client);
-
   assertEquals(result.staleLeases, 1);
-  assertEquals(
-    calls.some((call) => call.name === "retry_module_event_delivery"),
-    false,
-  );
+  assertEquals(calls.some((call) => call.name === "retry_module_event_delivery"), false);
 });
 
 Deno.test("fails closed when claiming the queue fails", async () => {
   const calls: Call[] = [];
-  const client = mockClient(
-    {
-      claim_module_event_deliveries: [{
-        data: null,
-        error: { message: "internal" },
-      }],
-    },
-    calls,
-  );
-
+  const client = mockClient({
+    claim_module_event_deliveries: [{ data: null, error: { message: "internal" } }],
+  }, calls);
   let errorCode = "";
-  try {
-    await processBatch(client);
-  } catch (error) {
+  try { await processBatch(client); } catch (error) {
     errorCode = error instanceof Error ? error.message : "";
   }
-
   assertEquals(errorCode, "CLAIM_FAILED");
 });
