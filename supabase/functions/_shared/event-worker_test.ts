@@ -95,7 +95,10 @@ Deno.test("retries a failed CRM to Sales consumer", async () => {
   const client = mockClient(
     {
       claim_module_event_deliveries: [{ data: [salesDelivery], error: null }],
-      consume_crm_lead_qualified: [{ data: null, error: { message: "internal" } }],
+      consume_crm_lead_qualified: [{
+        data: null,
+        error: { message: "internal" },
+      }],
       retry_module_event_delivery: [{ data: "failed", error: null }],
     },
     calls,
