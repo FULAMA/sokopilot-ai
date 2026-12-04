@@ -49,12 +49,15 @@ as $$
 declare
   v_org_id uuid;
   v_status public.automation_status;
+  v_approved_by uuid;
+  v_approved_at timestamptz;
 begin
   if auth.uid() is null then
     raise exception 'Authentication required' using errcode='28000';
   end if;
 
-  select r.org_id,r.status into v_org_id,v_status
+  select r.org_id,r.status,r.approved_by,r.approved_at
+    into v_org_id,v_status,v_approved_by,v_approved_at
   from public.automation_rules r
   where r.id=p_rule_id
   for update;
@@ -70,7 +73,9 @@ begin
   end if;
 
   update public.automation_rules
-  set status='active',approved_by=auth.uid(),approved_at=clock_timestamp()
+  set status='active',
+      approved_by=coalesce(v_approved_by,auth.uid()),
+      approved_at=coalesce(v_approved_at,clock_timestamp())
   where id=p_rule_id and org_id=v_org_id;
 
   return true;
