@@ -255,4 +255,63 @@ insert into public.domain_event_catalog(event_type,producer_module,description,p
  ('logistics.shipment.dispatched','logistics','Une expédition a été envoyée','{"required":["shipment_id","dispatched_at"],"optional":["destination","carrier"]}')
 on conflict(event_type) do update set producer_module=excluded.producer_module,
  description=excluded.description,payload_schema=excluded.payload_schema;
+
+create or replace function private.provision_organization_security_roles()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+ insert into public.organization_roles(org_id,code,name,description,is_system) values
+  (new.id,'owner','Propriétaire','Contrôle complet',true),
+  (new.id,'manager','Gestionnaire','Gestion opérationnelle',true),
+  (new.id,'sales','Commercial','Accès commercial',true)
+ on conflict(org_id,code) do nothing;
+ insert into public.role_permissions(org_id,role_id,permission_code)
+ select r.org_id,r.id,p.code from public.organization_roles r cross join public.permission_catalog p
+ where r.org_id=new.id and r.code='owner' on conflict do nothing;
+ insert into public.role_permissions(org_id,role_id,permission_code)
+ select r.org_id,r.id,p.code from public.organization_roles r cross join public.permission_catalog p
+ where r.org_id=new.id and r.code='manager'
+ and p.code not in ('identity.roles.manage','identity.members.manage','finance.payments.manage',
+ 'accounting.entries.manage','human_resources.staff.manage','automations.rules.manage',
+ 'integrations.connections.manage','compliance.audit.read') on conflict do nothing;
+ insert into public.role_permissions(org_id,role_id,permission_code)
+ select r.org_id,r.id,p.code from public.organization_roles r
+ join public.permission_catalog p on p.code in ('crm.leads.read','crm.leads.create','crm.leads.update',
+ 'sales.offers.read','sales.deals.read','sales.deals.manage','marketing.campaigns.read')
+ where r.org_id=new.id and r.code='sales' on conflict do nothing;
+ return new;
+end;
+$;
+
+create or replace function private.sync_membership_security_role()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+ if tg_op='UPDATE' and (new.org_id is distinct from old.org_id or new.user_id is distinct from old.user_id) then
+  raise exception 'Membership identity is immutable' using errcode='23514';
+ end if;
+ if not new.is_active then
+  delete from public.membership_roles where org_id=new.org_id and user_id=new.user_id
+   and role_id in (select id from public.organization_roles where org_id=new.org_id and is_system);
+  return new;
+ end if;
+ delete from public.membership_roles mr using public.organization_roles r
+ where mr.org_id=new.org_id and mr.user_id=new.user_id
+ and r.org_id=mr.org_id and r.id=mr.role_id and r.is_system and r.code<>new.role::text;
+ insert into public.membership_roles(org_id,user_id,role_id)
+ select new.org_id,new.user_id,r.id from public.organization_roles r
+ where r.org_id=new.org_id and r.code=new.role::text on conflict do nothing;
+ return new;
+end;
+$;
+
+drop trigger if exists provision_org_security_roles on public.organizations;
+create trigger provision_org_security_roles after insert on public.organizations
+ for each row execute function private.provision_organization_security_roles();
+drop trigger if exists sync_membership_security_role on public.organization_memberships;
+create trigger sync_membership_security_role after insert or update of role,is_active
+ on public.organization_memberships for each row execute function private.sync_membership_security_role();
+revoke all on function private.provision_organization_security_roles() from public,anon,authenticated;
+revoke all on function private.sync_membership_security_role() from public,anon,authenticated;
+
 commit;
