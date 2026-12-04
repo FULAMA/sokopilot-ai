@@ -95,11 +95,8 @@ select r.org_id,r.id,p.code from public.organization_roles r cross join public.p
 where r.code='owner' on conflict do nothing;
 insert into public.role_permissions(org_id,role_id,permission_code)
 select r.org_id,r.id,p.code from public.organization_roles r cross join public.permission_catalog p
-where r.code='manager' and p.code not in (
- 'identity.roles.manage','identity.members.manage','finance.payments.manage',
- 'accounting.entries.manage','human_resources.staff.manage','automations.rules.manage',
- 'integrations.connections.manage','compliance.audit.read'
-) on conflict do nothing;
+where r.code='manager' and not p.is_sensitive
+on conflict do nothing;
 insert into public.role_permissions(org_id,role_id,permission_code)
 select r.org_id,r.id,p.code from public.organization_roles r
 join public.permission_catalog p on p.code in (
@@ -336,10 +333,8 @@ begin
  where r.org_id=new.id and r.code='owner' on conflict do nothing;
  insert into public.role_permissions(org_id,role_id,permission_code)
  select r.org_id,r.id,p.code from public.organization_roles r cross join public.permission_catalog p
- where r.org_id=new.id and r.code='manager'
- and p.code not in ('identity.roles.manage','identity.members.manage','finance.payments.manage',
- 'accounting.entries.manage','human_resources.staff.manage','automations.rules.manage',
- 'integrations.connections.manage','compliance.audit.read') on conflict do nothing;
+ where r.org_id=new.id and r.code='manager' and not p.is_sensitive
+ on conflict do nothing;
  insert into public.role_permissions(org_id,role_id,permission_code)
  select r.org_id,r.id,p.code from public.organization_roles r
  join public.permission_catalog p on p.code in ('crm.leads.read','crm.leads.create','crm.leads.update',
