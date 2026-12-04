@@ -57,4 +57,5 @@ begin
  end;
 end $;
 -- Fixtures are rolled back to keep the shared CI database clean.
+-- The trigger-backed role bootstrap is exercised by tenant creation below.
 rollback;
