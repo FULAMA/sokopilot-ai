@@ -1,6 +1,6 @@
 begin;
 create table if not exists public.permission_catalog (
- code text primary key check (code ~ '^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$'),
+ code text primary key check (code ~ '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$'),
  module_code text not null references public.business_modules(code) on delete restrict,
  resource text not null check (char_length(resource) between 2 and 80),
  action text not null check (char_length(action) between 2 and 40),
@@ -169,7 +169,7 @@ grant select,insert,update,delete on public.organization_roles,public.role_permi
 grant all on public.permission_catalog,public.organization_roles,public.role_permissions,public.membership_roles to service_role;
 
 create table if not exists public.domain_event_catalog (
- event_type text primary key check (event_type ~ '^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$'),
+ event_type text primary key check (event_type ~ '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$'),
  producer_module text not null references public.business_modules(code) on delete restrict,
  description text not null,
  payload_schema jsonb not null default '{}'::jsonb check (jsonb_typeof(payload_schema)='object'),
