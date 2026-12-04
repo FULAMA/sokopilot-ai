@@ -2,13 +2,15 @@ begin;
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at,raw_app_meta_data,raw_user_meta_data) values
  ('51000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rbac-owner-a@test.invalid','',now(),now(),now(),'{"provider":"email","providers":["email"]}','{"full_name":"RBAC Owner A"}'),
  ('52000000-0000-4000-8000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rbac-owner-b@test.invalid','',now(),now(),now(),'{"provider":"email","providers":["email"]}','{"full_name":"RBAC Owner B"}'),
- ('53000000-0000-4000-8000-000000000003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rbac-sales-a@test.invalid','',now(),now(),now(),'{"provider":"email","providers":["email"]}','{"full_name":"RBAC Sales A"}');
+ ('53000000-0000-4000-8000-000000000003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rbac-sales-a@test.invalid','',now(),now(),now(),'{"provider":"email","providers":["email"]}','{"full_name":"RBAC Sales A"}'),
+ ('54000000-0000-4000-8000-000000000004','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rbac-manager-a@test.invalid','',now(),now(),now(),'{"provider":"email","providers":["email"]}','{"full_name":"RBAC Manager A"}');
 insert into public.organizations(id,name,slug,created_by) values
  ('aaaaaaaa-5100-5100-8100-000000000001','RBAC Tenant A','rbac-tenant-a','51000000-0000-4000-8000-000000000001'),
  ('bbbbbbbb-5200-5200-8200-000000000002','RBAC Tenant B','rbac-tenant-b','52000000-0000-4000-8000-000000000002');
 insert into public.organization_memberships(org_id,user_id,role) values
  ('aaaaaaaa-5100-5100-8100-000000000001','51000000-0000-4000-8000-000000000001','owner'),
  ('aaaaaaaa-5100-5100-8100-000000000001','53000000-0000-4000-8000-000000000003','sales'),
+ ('aaaaaaaa-5100-5100-8100-000000000001','54000000-0000-4000-8000-000000000004','manager'),
  ('bbbbbbbb-5200-5200-8200-000000000002','52000000-0000-4000-8000-000000000002','owner');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','53000000-0000-4000-8000-000000000003',true);
@@ -30,4 +32,25 @@ begin
   raise exception 'Browser role must not have SELECT privilege on the integration outbox';
  end if;
 end $$;
+select set_config('request.jwt.claim.sub','54000000-0000-4000-8000-000000000004',true);
+do $
+declare v_custom_role uuid;
+begin
+ insert into public.organization_roles(org_id,code,name,created_by)
+ values ('aaaaaaaa-5100-5100-8100-000000000001','limited_auditor','Auditeur limité','54000000-0000-4000-8000-000000000004')
+ returning id into v_custom_role;
+ begin
+  insert into public.role_permissions(org_id,role_id,permission_code,granted_by)
+  values ('aaaaaaaa-5100-5100-8100-000000000001',v_custom_role,'finance.payments.manage','54000000-0000-4000-8000-000000000004');
+  raise exception 'Manager unexpectedly granted a sensitive permission';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  insert into public.membership_roles(org_id,user_id,role_id,assigned_by)
+  select 'aaaaaaaa-5100-5100-8100-000000000001','53000000-0000-4000-8000-000000000003',id,'54000000-0000-4000-8000-000000000004'
+  from public.organization_roles where org_id='aaaaaaaa-5100-5100-8100-000000000001' and code='owner';
+  raise exception 'Manager unexpectedly assigned the owner role';
+ exception when insufficient_privilege then null;
+ end;
+end $;
 rollback;
