@@ -59,6 +59,8 @@ create table public.finance_invoice_drafts (
  unique(org_id,source_event_id),
  foreign key(org_id,source_event_id)
    references public.integration_outbox(org_id,id) on delete restrict,
+ foreign key(org_id,deal_id)
+   references public.sales_deals(org_id,id) on delete restrict,
  check ((status='pending_review' and reviewed_by is null and reviewed_at is null)
    or (status<>'pending_review' and reviewed_by is not null and reviewed_at is not null))
 );
@@ -93,7 +95,9 @@ create policy finance_invoice_drafts_review_permission on public.finance_invoice
    and private.has_permission(org_id,'finance.invoice_drafts.approve'));
 
 grant select,insert,update,delete on public.sales_deals to authenticated;
-grant select,update on public.finance_invoice_drafts to authenticated;
+grant select on public.finance_invoice_drafts to authenticated;
+grant update(status,reviewed_by,reviewed_at,review_note)
+ on public.finance_invoice_drafts to authenticated;
 grant all on public.sales_deals,public.finance_invoice_drafts to service_role;
 
 drop trigger if exists sales_deals_set_updated_at on public.sales_deals;
@@ -104,8 +108,20 @@ create or replace function private.guard_sales_deal_lifecycle()
 returns trigger language plpgsql set search_path = ''
 as $$
 begin
- if tg_op='UPDATE' and old.status='won' and new.status is distinct from old.status then
-  raise exception 'A won deal cannot be reopened or rewritten' using errcode='23514';
+ if tg_op='UPDATE' and old.status='won' and (
+   new.id is distinct from old.id
+   or new.org_id is distinct from old.org_id
+   or new.source_lead_id is distinct from old.source_lead_id
+   or new.customer_reference is distinct from old.customer_reference
+   or new.title is distinct from old.title
+   or new.amount is distinct from old.amount
+   or new.currency is distinct from old.currency
+   or new.status is distinct from old.status
+   or new.won_at is distinct from old.won_at
+   or new.created_by is distinct from old.created_by
+   or new.created_at is distinct from old.created_at
+ ) then
+  raise exception 'A won deal is immutable' using errcode='23514';
  end if;
  if new.status='won' and new.won_at is null then
   new.won_at := clock_timestamp();
