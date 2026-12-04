@@ -244,7 +244,7 @@ $$;
 
 create or replace function private.validate_outbox_event()
 returns trigger language plpgsql set search_path = ''
-as $
+as $$
 declare
  v_producer text;
  v_required jsonb;
@@ -321,7 +321,7 @@ on conflict(event_type) do update set producer_module=excluded.producer_module,
 
 create or replace function private.provision_organization_security_roles()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
  insert into public.organization_roles(org_id,code,name,description,is_system) values
   (new.id,'owner','Propriétaire','Contrôle complet',true),
@@ -348,7 +348,7 @@ $;
 
 create or replace function private.sync_membership_security_role()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
  if tg_op='UPDATE' and (new.org_id is distinct from old.org_id or new.user_id is distinct from old.user_id) then
   raise exception 'Membership identity is immutable' using errcode='23514';
