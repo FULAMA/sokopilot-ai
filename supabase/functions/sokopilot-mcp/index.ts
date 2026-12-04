@@ -1,7 +1,7 @@
 import { createSupabaseContext } from "@supabase/server";
-import { McpServer } from "npm:@modelcontextprotocol/sdk@1.12.1/server/mcp.js";
-import { StreamableHTTPServerTransport } from "npm:@modelcontextprotocol/sdk@1.12.1/server/streamableHttp.js";
-import { z } from "npm:zod@3.25.76";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { z } from "zod";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
