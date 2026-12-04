@@ -33,6 +33,13 @@ begin
   if exists (select 1 from public.leads where id = 'bbbbbbbb-0000-4000-8000-000000000002') then
     raise exception 'Tenant A can see Tenant B lead';
   end if;
+  begin
+    insert into public.leads (org_id, full_name, phone)
+      values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cross-tenant injection', '+243810000099');
+    raise exception 'Cross-tenant INSERT unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
   update public.leads set full_name = 'Cross-tenant tamper'
     where id = 'bbbbbbbb-0000-4000-8000-000000000002';
   if found then
