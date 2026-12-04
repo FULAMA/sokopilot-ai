@@ -186,21 +186,25 @@ create table if not exists public.domain_event_catalog (
  description text not null,
  payload_schema jsonb not null default '{}'::jsonb check (jsonb_typeof(payload_schema)='object'),
  is_active boolean not null default true,
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(),
+ primary key(event_type,event_version)
 );
 create table if not exists public.module_event_subscriptions (
  org_id uuid not null references public.organizations(id) on delete cascade,
  subscriber_module text not null references public.business_modules(code) on delete restrict,
- event_type text not null references public.domain_event_catalog(event_type) on delete restrict,
+ event_type text not null,
+ event_version integer not null default 1 check (event_version > 0),
  is_enabled boolean not null default true,
  created_by uuid references public.profiles(id) on delete set null,
  created_at timestamptz not null default now(),
- primary key(org_id,subscriber_module,event_type)
+ primary key(org_id,subscriber_module,event_type,event_version),
+ foreign key(event_type,event_version)
+  references public.domain_event_catalog(event_type,event_version) on delete restrict
 );
 create table if not exists public.integration_outbox (
  id uuid primary key default gen_random_uuid(),
  org_id uuid not null references public.organizations(id) on delete restrict,
- event_type text not null references public.domain_event_catalog(event_type) on delete restrict,
+ event_type text not null,
  event_version integer not null default 1 check (event_version>0),
  producer_module text not null references public.business_modules(code) on delete restrict,
  aggregate_type text not null check (char_length(aggregate_type) between 2 and 80),
@@ -214,6 +218,8 @@ create table if not exists public.integration_outbox (
  locked_at timestamptz, lock_token uuid, last_error_code text,
  created_at timestamptz not null default now(), processed_at timestamptz,
  unique(org_id,idempotency_key),
+ foreign key(event_type,event_version)
+  references public.domain_event_catalog(event_type,event_version) on delete restrict,
  check ((status='processing' and locked_at is not null and lock_token is not null)
  or (status<>'processing' and lock_token is null))
 );
@@ -298,7 +304,8 @@ create policy module_event_subscriptions_manage_admin on public.module_event_sub
  and exists(select 1 from public.domain_event_catalog ec
   join public.organization_modules producer on producer.org_id=module_event_subscriptions.org_id
    and producer.module_code=ec.producer_module and producer.is_enabled
-  where ec.event_type=module_event_subscriptions.event_type and ec.is_active));
+  where ec.event_type=module_event_subscriptions.event_type
+    and ec.event_version=module_event_subscriptions.event_version and ec.is_active));
 grant select on public.domain_event_catalog to authenticated;
 grant select,insert,update,delete on public.module_event_subscriptions to authenticated;
 grant all on public.domain_event_catalog,module_event_subscriptions,integration_outbox to service_role;
@@ -316,7 +323,7 @@ insert into public.domain_event_catalog(event_type,producer_module,description,p
  ('human_resources.employee.created','human_resources','Un dossier employé a été créé','{"required":["employee_id","created_at"],"optional":["department"]}'),
  ('customer_support.ticket.opened','customer_support','Un ticket de support a été ouvert','{"required":["ticket_id","opened_at"],"optional":["priority","customer_id"]}'),
  ('logistics.shipment.dispatched','logistics','Une expédition a été envoyée','{"required":["shipment_id","dispatched_at"],"optional":["destination","carrier"]}')
-on conflict(event_type) do update set producer_module=excluded.producer_module,
+on conflict(event_type,event_version) do update set producer_module=excluded.producer_module,
  description=excluded.description,payload_schema=excluded.payload_schema;
 
 create or replace function private.provision_organization_security_roles()
