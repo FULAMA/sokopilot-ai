@@ -301,7 +301,8 @@ create policy module_event_subscriptions_manage_admin on public.module_event_sub
   join public.organization_modules producer on producer.org_id=module_event_subscriptions.org_id
    and producer.module_code=ec.producer_module and producer.is_enabled
   where ec.event_type=module_event_subscriptions.event_type and ec.is_active));
-grant select on public.domain_event_catalog,module_event_subscriptions to authenticated;
+grant select on public.domain_event_catalog to authenticated;
+grant select,insert,update,delete on public.module_event_subscriptions to authenticated;
 grant all on public.domain_event_catalog,module_event_subscriptions,integration_outbox to service_role;
 revoke all on public.integration_outbox from public,anon,authenticated;
 
