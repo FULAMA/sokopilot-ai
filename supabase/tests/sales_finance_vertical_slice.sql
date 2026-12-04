@@ -10,7 +10,6 @@ insert into public.organizations(id,name,slug,created_by) values
  ('aaaaaaaa-7100-7100-8100-000000000001','Sales Finance Slice','sales-finance-slice','71000000-0000-4000-8000-000000000001');
 
 insert into public.organization_modules(org_id,module_code,is_enabled,enabled_by,enabled_at) values
- ('aaaaaaaa-7100-7100-8100-000000000001','crm',true,'71000000-0000-4000-8000-000000000001',now()),
  ('aaaaaaaa-7100-7100-8100-000000000001','sales',true,'71000000-0000-4000-8000-000000000001',now()),
  ('aaaaaaaa-7100-7100-8100-000000000001','finance',true,'71000000-0000-4000-8000-000000000001',now());
 
@@ -21,19 +20,6 @@ insert into public.organization_memberships(org_id,user_id,role) values
 insert into public.module_event_subscriptions(org_id,subscriber_module,event_type,created_by)
 values ('aaaaaaaa-7100-7100-8100-000000000001','finance','sales.deal.won',
  '71000000-0000-4000-8000-000000000001');
-
--- Source lead fixture required by the tenant-scoped sales_deals foreign key.
-insert into public.leads(
- id,org_id,full_name,phone,status,created_by,updated_by
-) values (
- '73000000-0000-4000-8000-000000000003',
- 'aaaaaaaa-7100-7100-8100-000000000001',
- 'CRM Customer',
- '+243000000001',
- 'new',
- '71000000-0000-4000-8000-000000000001',
- '71000000-0000-4000-8000-000000000001'
-);
 
 set local role service_role;
 do $$
@@ -108,6 +94,55 @@ begin
  if has_function_privilege(current_user,'public.consume_sales_deal_won(uuid,uuid)','EXECUTE') then
   raise exception 'Browser roles must not execute the Finance consumer';
  end if;
-end $$;
+ end $$;
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+do $finance_review$
+declare
+ v_draft_id uuid;
+ v_deal_id uuid;
+begin
+ if has_column_privilege(current_user,'public.finance_invoice_drafts','amount','UPDATE')
+    or has_column_privilege(current_user,'public.finance_invoice_drafts','currency','UPDATE')
+    or has_column_privilege(current_user,'public.finance_invoice_drafts','deal_id','UPDATE') then
+  raise exception 'Finance approver must not have UPDATE rights on financial source fields';
+ end if;
+
+ select id into v_draft_id
+ from public.finance_invoice_drafts
+ where org_id='aaaaaaaa-7100-7100-8100-000000000001'
+ limit 1;
+
+ begin
+  update public.finance_invoice_drafts
+  set amount=1,status='approved',reviewed_by=auth.uid(),reviewed_at=now()
+  where id=v_draft_id;
+  raise exception 'Approver must not alter the amount while approving a draft';
+ exception when insufficient_privilege then null;
+ end;
+
+ select id into v_deal_id
+ from public.sales_deals
+ where org_id='aaaaaaaa-7100-7100-8100-000000000001'
+ limit 1;
+
+ begin
+  update public.sales_deals set amount=1300
+  where org_id='aaaaaaaa-7100-7100-8100-000000000001' and id=v_deal_id;
+  raise exception 'A won deal must not be rewritten after closure';
+ exception when check_violation then null;
+ end;
+
+ if not exists (
+  select 1 from pg_constraint
+  where conrelid='public.finance_invoice_drafts'::regclass
+    and contype='f'
+    and pg_get_constraintdef(oid) like '%FOREIGN KEY (org_id, deal_id)%'
+ ) then
+  raise exception 'Finance draft must have a tenant-scoped foreign key to Sales deal';
+ end if;
+end $finance_review$;
 reset role;
 rollback;
