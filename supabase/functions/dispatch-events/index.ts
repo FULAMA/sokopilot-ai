@@ -1,3 +1,5 @@
+/// <reference lib="deno.ns" />
+
 import { createSupabaseContext } from "@supabase/server";
 import { processBatch, type RpcClient } from "../_shared/event-worker.ts";
 
