@@ -118,7 +118,7 @@ export async function processBatch(client: RpcClient): Promise<WorkerSummary> {
     }
 
     if (consumed.data === true) {
-      // The database consumer atomically inserts the draft and acknowledges the lease.
+      // The database consumer atomically commits its business record and acknowledges the lease.
       summary.processed += 1;
     } else {
       // The lease is stale or was already acknowledged. Never retry with an old token.
