@@ -282,6 +282,7 @@ revoke all on function private.validate_outbox_event() from public,anon,authenti
 create trigger integration_outbox_envelope_immutable before update on public.integration_outbox
  for each row execute function private.guard_outbox_envelope();
 revoke all on function private.guard_outbox_envelope() from public,anon,authenticated;
+grant usage on schema private to service_role;
 grant execute on function private.jsonb_has_sensitive_key(jsonb) to service_role;
 
 alter table public.domain_event_catalog enable row level security;
