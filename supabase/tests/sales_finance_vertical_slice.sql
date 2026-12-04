@@ -9,6 +9,24 @@ insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
 insert into public.organizations(id,name,slug,created_by) values
  ('aaaaaaaa-7100-7100-8100-000000000001','Sales Finance Slice','sales-finance-slice','71000000-0000-4000-8000-000000000001');
 
+-- A tenant created after migration 0006 must not grant sensitive Finance approval to managers.
+insert into public.organizations(id,name,slug,created_by) values
+ ('bbbbbbbb-7100-7100-8100-000000000002','New Tenant RBAC Check','new-tenant-rbac-check','71000000-0000-4000-8000-000000000001');
+
+do $tenant_manager$
+begin
+ if exists (
+  select 1
+  from public.organization_roles r
+  join public.role_permissions rp on rp.org_id=r.org_id and rp.role_id=r.id
+  where r.org_id='bbbbbbbb-7100-7100-8100-000000000002'
+    and r.code='manager'
+    and rp.permission_code='finance.invoice_drafts.approve'
+ ) then
+  raise exception 'A newly provisioned manager must not approve Finance invoice drafts';
+ end if;
+end $tenant_manager$;
+
 insert into public.organization_modules(org_id,module_code,is_enabled,enabled_by,enabled_at) values
  ('aaaaaaaa-7100-7100-8100-000000000001','sales',true,'71000000-0000-4000-8000-000000000001',now()),
  ('aaaaaaaa-7100-7100-8100-000000000001','finance',true,'71000000-0000-4000-8000-000000000001',now());
