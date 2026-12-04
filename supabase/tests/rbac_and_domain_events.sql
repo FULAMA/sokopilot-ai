@@ -20,14 +20,14 @@ begin
  if private.has_permission('aaaaaaaa-5100-5100-8100-000000000001','finance.payments.manage') then
   raise exception 'Sales member must not manage finance payments';
  end if;
- if private.has_permission('bbbbbbbb-5200-4200-8200-000000000002','crm.leads.read') then
+ if private.has_permission('bbbbbbbb-5200-5200-8200-000000000002','crm.leads.read') then
   raise exception 'Permission check must be tenant-scoped';
  end if;
  if not exists(select 1 from public.domain_event_catalog where event_type='sales.deal.won') then
   raise exception 'Expected sales event contract to exist';
  end if;
- if exists(select 1 from public.integration_outbox) then
-  raise exception 'Browser role must not read the integration outbox';
+ if has_table_privilege(current_user,'public.integration_outbox','SELECT') then
+  raise exception 'Browser role must not have SELECT privilege on the integration outbox';
  end if;
 end $$;
 rollback;
