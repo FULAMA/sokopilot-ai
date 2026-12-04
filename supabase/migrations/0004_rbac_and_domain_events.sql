@@ -120,8 +120,14 @@ as $$
   join public.membership_roles mr on mr.org_id=m.org_id and mr.user_id=m.user_id
   join public.organization_roles r on r.org_id=mr.org_id and r.id=mr.role_id and r.is_active
   join public.role_permissions rp on rp.org_id=r.org_id and rp.role_id=r.id
+  join public.permission_catalog pc on pc.code=rp.permission_code
   where m.org_id=p_org_id and m.user_id=auth.uid() and m.is_active
     and rp.permission_code=p_permission_code
+    and (
+      exists(select 1 from public.business_modules bm where bm.code=pc.module_code and bm.is_core and bm.is_active)
+      or exists(select 1 from public.organization_modules om
+        where om.org_id=p_org_id and om.module_code=pc.module_code and om.is_enabled)
+    )
  );
 $$;
 revoke all on function private.has_permission(uuid,text) from public,anon;
