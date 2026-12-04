@@ -39,6 +39,14 @@ begin
     auth.uid()
   ) returning id into v_rule_id;
 
+  begin
+    update public.automation_rules
+    set status='active',approved_by=auth.uid(),approved_at=clock_timestamp()
+    where id=v_rule_id;
+    raise exception 'Direct status update must not bypass explicit activation';
+  exception when insufficient_privilege then null;
+  end;
+
   if not public.activate_automation_rule(v_rule_id) then
     raise exception 'Owner should be able to explicitly activate a rule';
   end if;
@@ -83,6 +91,14 @@ begin
 end
 $manager_denied$;
 
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000001',true);
+select public.activate_automation_rule((
+  select id from public.automation_rules
+  where org_id='aaaaaaaa-6100-6100-8100-000000000001'
+    and name='Préparer une relance après qualification'
+));
 reset role;
 set local role service_role;
 insert into public.automation_runs(
