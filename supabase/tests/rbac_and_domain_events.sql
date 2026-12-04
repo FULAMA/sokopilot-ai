@@ -7,6 +7,8 @@ insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
 insert into public.organizations(id,name,slug,created_by) values
  ('aaaaaaaa-5100-5100-8100-000000000001','RBAC Tenant A','rbac-tenant-a','51000000-0000-4000-8000-000000000001'),
  ('bbbbbbbb-5200-5200-8200-000000000002','RBAC Tenant B','rbac-tenant-b','52000000-0000-4000-8000-000000000002');
+insert into public.organization_modules(org_id,module_code,is_enabled,enabled_by,enabled_at) values
+ ('aaaaaaaa-5100-5100-8100-000000000001','crm',true,'51000000-0000-4000-8000-000000000001',now());
 insert into public.organization_memberships(org_id,user_id,role) values
  ('aaaaaaaa-5100-5100-8100-000000000001','51000000-0000-4000-8000-000000000001','owner'),
  ('aaaaaaaa-5100-5100-8100-000000000001','53000000-0000-4000-8000-000000000003','sales'),
