@@ -149,7 +149,71 @@ begin
  exception when check_violation then
   null;
  end;
-end $$;
+  -- Rule B: if a lead becomes lost or won before the worker consumes its
+  -- qualification event, acknowledge the stale event without creating Sales work.
+  declare
+    v_stale_status public.lead_status;
+    v_stale_lead_id uuid;
+    v_stale_event_id uuid;
+    v_stale_delivery_id uuid;
+    v_stale_lock_token uuid;
+    v_stale_count integer;
+    v_delivery_status text;
+  begin
+    foreach v_stale_status in array array['lost'::public.lead_status,'won'::public.lead_status]
+    loop
+      insert into public.leads(
+        org_id,full_name,company_name,phone,status,estimated_value,currency,created_by,updated_by
+      ) values (
+        'aaaaaaaa-7100-7100-8100-000000000071',
+        'Stale Event Test',
+        'Stale Event Company',
+        '+243000000072',
+        'new',
+        0,
+        'USD',
+        '71000000-0000-4000-8000-000000000071',
+        '71000000-0000-4000-8000-000000000071'
+      ) returning id into v_stale_lead_id;
+
+      update public.leads set status='qualified'
+      where org_id='aaaaaaaa-7100-7100-8100-000000000071' and id=v_stale_lead_id;
+
+      select id into v_stale_event_id
+      from public.integration_outbox
+      where org_id='aaaaaaaa-7100-7100-8100-000000000071'
+        and event_type='crm.lead.qualified'
+        and aggregate_id=v_stale_lead_id::text;
+
+      update public.leads set status=v_stale_status
+      where org_id='aaaaaaaa-7100-7100-8100-000000000071' and id=v_stale_lead_id;
+
+      select delivery_id,lock_token into v_stale_delivery_id,v_stale_lock_token
+      from public.claim_module_event_deliveries(10,300)
+      where event_id=v_stale_event_id and subscriber_module='sales';
+
+      if v_stale_delivery_id is null or v_stale_lock_token is null then
+        raise exception 'Expected a leased delivery for stale lead status %',v_stale_status;
+      end if;
+
+      if not public.consume_crm_lead_qualified(v_stale_delivery_id,v_stale_lock_token) then
+        raise exception 'Stale qualification event should be acknowledged for status %',v_stale_status;
+      end if;
+
+      select count(*) into v_stale_count
+      from public.sales_deals
+      where org_id='aaaaaaaa-7100-7100-8100-000000000071'
+        and source_lead_id=v_stale_lead_id;
+
+      select status into v_delivery_status
+      from public.module_event_deliveries where id=v_stale_delivery_id;
+
+      if v_stale_count <> 0 or v_delivery_status <> 'processed' then
+        raise exception 'Stale % lead must create no opportunity and be acknowledged',v_stale_status;
+      end if;
+    end loop;
+  end;
+end $;
 reset role;
 
 set local role authenticated;
