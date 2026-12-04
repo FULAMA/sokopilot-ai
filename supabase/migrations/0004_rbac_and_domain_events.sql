@@ -274,7 +274,7 @@ begin
  end if;
  return new;
 end;
-$;
+$$;
 create trigger integration_outbox_validate before insert on public.integration_outbox
  for each row execute function private.validate_outbox_event();
 revoke all on function private.validate_outbox_event() from public,anon,authenticated;
@@ -344,7 +344,7 @@ begin
  where r.org_id=new.id and r.code='sales' on conflict do nothing;
  return new;
 end;
-$;
+$$;
 
 create or replace function private.sync_membership_security_role()
 returns trigger language plpgsql security definer set search_path = ''
@@ -366,7 +366,7 @@ begin
  where r.org_id=new.org_id and r.code=new.role::text on conflict do nothing;
  return new;
 end;
-$;
+$$;
 
 drop trigger if exists provision_org_security_roles on public.organizations;
 create trigger provision_org_security_roles after insert on public.organizations
