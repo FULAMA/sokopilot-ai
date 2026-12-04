@@ -35,6 +35,19 @@ begin
   raise exception 'Browser role must not have SELECT privilege on the integration outbox';
  end if;
 end $$;
+do $
+begin
+ if exists (
+  select 1
+  from public.organization_roles r
+  join public.role_permissions rp on rp.org_id=r.org_id and rp.role_id=r.id
+  join public.permission_catalog p on p.code=rp.permission_code
+  where r.org_id='aaaaaaaa-5100-5100-8100-000000000001'
+    and r.code='manager' and p.is_sensitive
+ ) then
+  raise exception 'Default manager role must not receive sensitive permissions';
+ end if;
+end $;
 select set_config('request.jwt.claim.sub','54000000-0000-4000-8000-000000000004',true);
 do $$
 declare v_custom_role uuid;
