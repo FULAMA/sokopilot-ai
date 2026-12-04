@@ -1,5 +1,9 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { processBatch, type RpcClient, type RpcResult } from "./event-worker.ts";
+import {
+  processBatch,
+  type RpcClient,
+  type RpcResult,
+} from "./event-worker.ts";
 
 type Call = { name: string; args: Record<string, unknown> };
 
@@ -82,7 +86,10 @@ Deno.test("dead-letters unsupported event contracts after retry policy", async (
   const result = await processBatch(client);
 
   assertEquals(result.deadLettered, 1);
-  assertEquals(calls.some((call) => call.name === "consume_sales_deal_won"), false);
+  assertEquals(
+    calls.some((call) => call.name === "consume_sales_deal_won"),
+    false,
+  );
 });
 
 Deno.test("does not mutate a stale lease after consumer returns false", async () => {
@@ -98,14 +105,20 @@ Deno.test("does not mutate a stale lease after consumer returns false", async ()
   const result = await processBatch(client);
 
   assertEquals(result.staleLeases, 1);
-  assertEquals(calls.some((call) => call.name === "retry_module_event_delivery"), false);
+  assertEquals(
+    calls.some((call) => call.name === "retry_module_event_delivery"),
+    false,
+  );
 });
 
 Deno.test("fails closed when claiming the queue fails", async () => {
   const calls: Call[] = [];
   const client = mockClient(
     {
-      claim_module_event_deliveries: [{ data: null, error: { message: "internal" } }],
+      claim_module_event_deliveries: [{
+        data: null,
+        error: { message: "internal" },
+      }],
     },
     calls,
   );
