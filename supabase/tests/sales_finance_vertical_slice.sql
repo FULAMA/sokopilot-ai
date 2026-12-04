@@ -94,12 +94,12 @@ begin
  if has_function_privilege(current_user,'public.consume_sales_deal_won(uuid,uuid)','EXECUTE') then
   raise exception 'Browser roles must not execute the Finance consumer';
  end if;
-end $;
+ end $$;
 reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
-do $
+do $finance_review$
 declare
  v_draft_id uuid;
  v_deal_id uuid;
@@ -143,6 +143,6 @@ begin
  ) then
   raise exception 'Finance draft must have a tenant-scoped foreign key to Sales deal';
  end if;
-end $;
+end $finance_review$;
 reset role;
 rollback;
