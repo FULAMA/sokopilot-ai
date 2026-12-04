@@ -164,68 +164,7 @@ $$;
 revoke all on function private.has_permission(uuid,text) from public,anon;
 grant execute on function private.has_permission(uuid,text) to authenticated,service_role;
 
--- Create compatibility roles for legacy manager/sales memberships for every tenant.
-create or replace function private.seed_organization_access_roles()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_manager_id uuid;
-  v_sales_id uuid;
-begin
-  insert into public.organization_access_roles(org_id,code,name,description,is_system,created_by)
-  values
-    (new.id,'legacy_manager','Gestionnaire historique','Permissions compatibles avec le rôle manager historique',true,null),
-    (new.id,'legacy_sales','Commercial historique','Permissions compatibles avec le rôle sales historique',true,null)
-  on conflict (org_id,code) do nothing;
-
-  select id into v_manager_id from public.organization_access_roles
-    where org_id=new.id and code='legacy_manager';
-  select id into v_sales_id from public.organization_access_roles
-    where org_id=new.id and code='legacy_sales';
-
-  insert into public.organization_role_permissions(org_id,role_id,permission_code)
-  select new.id,v_manager_id,p.code
-  from public.permission_catalog p
-  where p.code in (
-    'crm.leads.read','crm.leads.create','crm.leads.update','crm.leads.delete','crm.leads.approve','crm.leads.manage',
-    'crm.follow_up_tasks.read','crm.follow_up_tasks.create','crm.follow_up_tasks.update','crm.follow_up_tasks.delete','crm.follow_up_tasks.approve','crm.follow_up_tasks.manage',
-    'sales.offers.read','sales.offers.create','sales.offers.update','sales.offers.delete','sales.offers.approve','sales.offers.manage',
-    'sales.sales_outcomes.read','sales.sales_outcomes.create','sales.sales_outcomes.update',
-    'marketing.campaigns.read','marketing.campaigns.create','marketing.campaigns.update','marketing.campaigns.delete','marketing.campaigns.approve'
-  )
-  on conflict do nothing;
-
-  insert into public.organization_role_permissions(org_id,role_id,permission_code)
-  select new.id,v_sales_id,p.code
-  from public.permission_catalog p
-  where p.code in (
-    'crm.leads.read','crm.leads.create','crm.leads.update',
-    'crm.follow_up_tasks.read','crm.follow_up_tasks.create','crm.follow_up_tasks.update',
-    'sales.offers.read'
-  )
-  on conflict do nothing;
-  return new;
-end;
-$$;
-
-drop trigger if exists seed_organization_access_roles on public.organizations;
-create trigger seed_organization_access_roles
-  after insert on public.organizations
-  for each row execute function private.seed_organization_access_roles();
-
--- Backfill system roles for existing organizations.
-do $$
-declare r record;
-begin
-  for r in select id from public.organizations loop
-    perform private.seed_organization_access_roles_row(r.id);
-  end loop;
-end $$;
-
--- Row helper used by the backfill and organization trigger.
+-- Shared seed routine: used by organization creation and the existing-tenant backfill.
 create or replace function private.seed_organization_access_roles_row(p_org_id uuid)
 returns void
 language plpgsql
@@ -241,8 +180,12 @@ begin
     (p_org_id,'legacy_manager','Gestionnaire historique','Permissions compatibles avec le rôle manager historique',true,null),
     (p_org_id,'legacy_sales','Commercial historique','Permissions compatibles avec le rôle sales historique',true,null)
   on conflict (org_id,code) do nothing;
-  select id into v_manager_id from public.organization_access_roles where org_id=p_org_id and code='legacy_manager';
-  select id into v_sales_id from public.organization_access_roles where org_id=p_org_id and code='legacy_sales';
+
+  select id into v_manager_id from public.organization_access_roles
+    where org_id=p_org_id and code='legacy_manager';
+  select id into v_sales_id from public.organization_access_roles
+    where org_id=p_org_id and code='legacy_sales';
+
   insert into public.organization_role_permissions(org_id,role_id,permission_code)
   select p_org_id,v_manager_id,p.code from public.permission_catalog p
   where p.code in (
@@ -252,6 +195,7 @@ begin
     'sales.sales_outcomes.read','sales.sales_outcomes.create','sales.sales_outcomes.update',
     'marketing.campaigns.read','marketing.campaigns.create','marketing.campaigns.update','marketing.campaigns.delete','marketing.campaigns.approve'
   ) on conflict do nothing;
+
   insert into public.organization_role_permissions(org_id,role_id,permission_code)
   select p_org_id,v_sales_id,p.code from public.permission_catalog p
   where p.code in (
@@ -262,15 +206,31 @@ begin
 end;
 $$;
 
--- Replace trigger function body with the shared row helper.
+-- Backfill compatibility roles for organizations that already exist.
+do $$
+declare r record;
+begin
+  for r in select id from public.organizations loop
+    perform private.seed_organization_access_roles_row(r.id);
+  end loop;
+end $$;
+
 create or replace function private.seed_organization_access_roles()
-returns trigger language plpgsql security definer set search_path = ''
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
 as $$
 begin
   perform private.seed_organization_access_roles_row(new.id);
   return new;
 end;
 $$;
+
+drop trigger if exists seed_organization_access_roles on public.organizations;
+create trigger seed_organization_access_roles
+  after insert on public.organizations
+  for each row execute function private.seed_organization_access_roles();
 
 create or replace function private.sync_legacy_membership_access_role()
 returns trigger
