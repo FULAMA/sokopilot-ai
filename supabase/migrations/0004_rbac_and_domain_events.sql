@@ -181,7 +181,8 @@ grant select,insert,update,delete on public.organization_roles,public.role_permi
 grant all on public.permission_catalog,public.organization_roles,public.role_permissions,public.membership_roles to service_role;
 
 create table if not exists public.domain_event_catalog (
- event_type text primary key check (event_type ~ '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$'),
+ event_type text not null check (event_type ~ '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$'),
+ event_version integer not null default 1 check (event_version > 0),
  producer_module text not null references public.business_modules(code) on delete restrict,
  description text not null,
  payload_schema jsonb not null default '{}'::jsonb check (jsonb_typeof(payload_schema)='object'),
@@ -256,7 +257,9 @@ begin
  select producer_module,payload_schema->'required'
  into v_producer,v_required
  from public.domain_event_catalog
- where event_type=new.event_type and is_active;
+ where event_type=new.event_type
+   and event_version=new.event_version
+   and is_active;
  if not found then
   raise exception 'Unknown or inactive domain event type' using errcode='23503';
  end if;
