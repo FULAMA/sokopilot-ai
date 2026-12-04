@@ -52,6 +52,13 @@ declare
  v_event_count integer;
  v_processed boolean;
  v_payload jsonb;
+ v_stale_status public.lead_status;
+ v_stale_lead_id uuid;
+ v_stale_event_id uuid;
+ v_stale_delivery_id uuid;
+ v_stale_lock_token uuid;
+ v_stale_count integer;
+ v_delivery_status text;
 begin
  insert into public.leads(
   org_id,full_name,company_name,phone,status,estimated_value,currency,created_by,updated_by
@@ -151,16 +158,7 @@ begin
  end;
   -- Rule B: if a lead becomes lost or won before the worker consumes its
   -- qualification event, acknowledge the stale event without creating Sales work.
-  declare
-    v_stale_status public.lead_status;
-    v_stale_lead_id uuid;
-    v_stale_event_id uuid;
-    v_stale_delivery_id uuid;
-    v_stale_lock_token uuid;
-    v_stale_count integer;
-    v_delivery_status text;
-  begin
-    foreach v_stale_status in array array['lost'::public.lead_status,'won'::public.lead_status]
+  foreach v_stale_status in array array['lost'::public.lead_status,'won'::public.lead_status]
     loop
       insert into public.leads(
         org_id,full_name,company_name,phone,status,estimated_value,currency,created_by,updated_by
