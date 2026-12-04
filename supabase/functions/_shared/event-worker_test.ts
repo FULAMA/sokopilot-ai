@@ -63,6 +63,54 @@ Deno.test("routes a supported event to its transactional consumer", async () => 
   ]);
 });
 
+const salesDelivery = {
+  ...delivery,
+  subscriber_module: "sales",
+  event_type: "crm.lead.qualified",
+};
+
+Deno.test("routes a qualified CRM lead to the Sales consumer", async () => {
+  const calls: Call[] = [];
+  const client = mockClient(
+    {
+      claim_module_event_deliveries: [{ data: [salesDelivery], error: null }],
+      consume_crm_lead_qualified: [{ data: true, error: null }],
+    },
+    calls,
+  );
+
+  const result = await processBatch(client);
+
+  assertEquals(result.claimed, 1);
+  assertEquals(result.processed, 1);
+  assertEquals(result.retried, 0);
+  assertEquals(calls.map((call) => call.name), [
+    "claim_module_event_deliveries",
+    "consume_crm_lead_qualified",
+  ]);
+});
+
+Deno.test("retries a failed CRM to Sales consumer", async () => {
+  const calls: Call[] = [];
+  const client = mockClient(
+    {
+      claim_module_event_deliveries: [{ data: [salesDelivery], error: null }],
+      consume_crm_lead_qualified: [{
+        data: null,
+        error: { message: "internal" },
+      }],
+      retry_module_event_delivery: [{ data: "failed", error: null }],
+    },
+    calls,
+  );
+
+  const result = await processBatch(client);
+
+  assertEquals(result.retried, 1);
+  assertEquals(result.processed, 0);
+  assertEquals(calls[2].args.p_error_code, "CONSUMER_RPC_FAILED");
+});
+
 Deno.test("retries a failed consumer without acknowledging the delivery", async () => {
   const calls: Call[] = [];
   const client = mockClient(
