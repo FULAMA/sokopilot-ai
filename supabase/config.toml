@@ -1,0 +1,4 @@
+project_id = "sokopilot-ai"
+
+[functions.dispatch-events]
+verify_jwt = false
