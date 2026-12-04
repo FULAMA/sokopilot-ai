@@ -150,7 +150,10 @@ create policy role_permissions_manage_custom_admin on public.role_permissions fo
  and private.has_org_role(org_id,array['owner','manager']::public.app_role[]))
  with check (exists(select 1 from public.organization_roles r where r.org_id=role_permissions.org_id
  and r.id=role_permissions.role_id and not r.is_system)
- and private.has_org_role(org_id,array['owner','manager']::public.app_role[])
+ and (private.has_org_role(org_id,array['owner']::public.app_role[])
+   or (private.has_org_role(org_id,array['manager']::public.app_role[])
+     and exists(select 1 from public.permission_catalog p
+       where p.code=role_permissions.permission_code and not p.is_sensitive)))
  and (granted_by is null or granted_by=auth.uid()));
 create policy membership_roles_read_member on public.membership_roles for select to authenticated
  using (private.is_org_member(org_id));
@@ -158,11 +161,17 @@ create policy membership_roles_manage_admin on public.membership_roles for all t
  using (private.has_org_role(org_id,array['owner']::public.app_role[])
    or (private.has_org_role(org_id,array['manager']::public.app_role[])
      and exists(select 1 from public.organization_roles r where r.org_id=membership_roles.org_id
-       and r.id=membership_roles.role_id and r.code<>'owner')))
+       and r.id=membership_roles.role_id and r.code<>'owner')
+     and not exists(select 1 from public.role_permissions rp
+       join public.permission_catalog p on p.code=rp.permission_code
+       where rp.org_id=membership_roles.org_id and rp.role_id=membership_roles.role_id and p.is_sensitive)))
  with check ((private.has_org_role(org_id,array['owner']::public.app_role[])
    or (private.has_org_role(org_id,array['manager']::public.app_role[])
      and exists(select 1 from public.organization_roles r where r.org_id=membership_roles.org_id
-       and r.id=membership_roles.role_id and r.code<>'owner')))
+       and r.id=membership_roles.role_id and r.code<>'owner')
+     and not exists(select 1 from public.role_permissions rp
+       join public.permission_catalog p on p.code=rp.permission_code
+       where rp.org_id=membership_roles.org_id and rp.role_id=membership_roles.role_id and p.is_sensitive)))
  and (assigned_by is null or assigned_by=auth.uid()));
 grant select on public.permission_catalog to authenticated;
 grant select,insert,update,delete on public.organization_roles,public.role_permissions,public.membership_roles to authenticated;
