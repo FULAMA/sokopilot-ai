@@ -271,5 +271,6 @@ Deno.serve(
     console.error("sokopilot_mcp_request_failed");
     return jsonError("MCP_REQUEST_FAILED", 500);
   }
+    },
   ),
 );
