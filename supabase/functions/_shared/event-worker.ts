@@ -86,8 +86,7 @@ export async function processBatch(client: RpcClient): Promise<WorkerSummary> {
   summary.claimed = deliveries.length;
 
   for (const delivery of deliveries) {
-    const supported =
-      delivery.subscriber_module === "finance" &&
+    const supported = delivery.subscriber_module === "finance" &&
       delivery.event_type === "sales.deal.won" &&
       delivery.event_version === 1;
 
