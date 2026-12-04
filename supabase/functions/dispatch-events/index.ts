@@ -1,4 +1,4 @@
-import { createSupabaseContext } from "npm:@supabase/server@1";
+import { createSupabaseContext } from "@supabase/server";
 import { processBatch, type RpcClient } from "../_shared/event-worker.ts";
 
 Deno.serve(async (request: Request): Promise<Response> => {
