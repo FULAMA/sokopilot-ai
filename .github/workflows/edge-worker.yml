@@ -5,9 +5,11 @@ on:
     branches:
       - feat/crm-sales-finance-slice
       - feat/rbac-domain-events
+      - feat/server-event-worker
   push:
     branches:
       - feat/server-event-worker
+      - feat/crm-qualified-sales-opportunity
 
 jobs:
   deno:
