@@ -36,7 +36,9 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','43000000-0000-4000-8000-000000000003',true);
 
-do $$
+do $
+declare
+  v_rows integer;
 begin
   if (select count(*) from public.organization_modules) <> 1 then
     raise exception 'A tenant member must see only its organization modules';
@@ -70,12 +72,12 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  begin
-    update public.organization_modules set is_enabled=false
-    where org_id='aaaaaaaa-4100-4100-8100-000000000001' and module_code='crm';
+  update public.organization_modules set is_enabled=false
+  where org_id='aaaaaaaa-4100-4100-8100-000000000001' and module_code='crm';
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then
     raise exception 'A sales member unexpectedly changed module entitlements';
-  exception when insufficient_privilege then null;
-  end;
+  end if;
 end $$;
 
 rollback;
