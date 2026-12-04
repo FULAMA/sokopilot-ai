@@ -2,9 +2,9 @@ name: Quality checks
 
 on:
   pull_request:
-    branches: [main, 'audit/**', 'feat/crm-follow-up-automation-executor']
+    branches: [main, 'audit/**', 'feat/crm-follow-up-automation-executor', 'feat/automation-supabase-control-plane']
   push:
-    branches: [main, "audit/**", "feat/automation-control-center-ui"]
+    branches: [main, "audit/**", "feat/automation-control-center-ui", "feat/automation-supabase-control-plane"]
 
 permissions:
   contents: read

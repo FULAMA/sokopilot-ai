@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, History, Plus, ShieldCheck, X } from 'lucide-react';
 import { AutomationRule, DemoRepositoryState } from '../../types/domain';
 import { formatRelativeTimestamp } from '../../utils/format';
+import { SupabaseAutomationPanel } from './SupabaseAutomationPanel';
 
 interface AutomatisationsViewProps {
   state: DemoRepositoryState;
@@ -56,6 +57,7 @@ export const AutomatisationsView: React.FC<AutomatisationsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <SupabaseAutomationPanel />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
