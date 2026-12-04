@@ -56,6 +56,7 @@ begin
    and om.is_enabled
   where s.org_id=new.org_id
     and s.event_type=new.event_type
+    and s.event_version=new.event_version
     and s.is_enabled
   on conflict(org_id,event_id,subscriber_module) do nothing;
 
