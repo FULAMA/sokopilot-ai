@@ -1,6 +1,6 @@
 # SokoPilot MCP server
 
-The `sokopilot-mcp` Supabase Edge Function exposes a remote MCP endpoint over Streamable HTTP.
+The `sokopilot-mcp` Supabase Edge Function exposes a remote MCP endpoint over Streamable HTTP with JSON responses.
 
 ## Current tool surface
 
@@ -13,7 +13,7 @@ The `sokopilot-mcp` Supabase Edge Function exposes a remote MCP endpoint over St
 - All database reads use `context.supabase`, the caller-scoped client. The service-role client is never used.
 - Row Level Security remains the tenant boundary. The requested organization must also have an active membership for the caller.
 - The endpoint exposes no write tools, secrets, raw database errors, or customer records.
-- A new MCP server and stateless Streamable HTTP transport are created per request to isolate caller context.
+- A new MCP server and stateless web-standard Streamable HTTP transport are created per request to isolate caller context. JSON response mode avoids long-lived SSE streams in the Edge Function runtime.
 
 ## Endpoint
 
