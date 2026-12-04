@@ -1,7 +1,6 @@
 {
   "nodeModulesDir": "auto",
   "imports": {
-    "@supabase/server": "npm:@supabase/server@1",
-    "@std/assert": "jsr:@std/assert@1"
+    "@supabase/server": "npm:@supabase/server@1.10.0"
   }
 }
