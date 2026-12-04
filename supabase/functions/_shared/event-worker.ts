@@ -86,16 +86,28 @@ export async function processBatch(client: RpcClient): Promise<WorkerSummary> {
   summary.claimed = deliveries.length;
 
   for (const delivery of deliveries) {
-    const supported = delivery.subscriber_module === "finance" &&
-      delivery.event_type === "sales.deal.won" &&
-      delivery.event_version === 1;
+    let consumerRpc: string | null = null;
 
-    if (!supported) {
+    if (
+      delivery.subscriber_module === "finance" &&
+      delivery.event_type === "sales.deal.won" &&
+      delivery.event_version === 1
+    ) {
+      consumerRpc = "consume_sales_deal_won";
+    } else if (
+      delivery.subscriber_module === "sales" &&
+      delivery.event_type === "crm.lead.qualified" &&
+      delivery.event_version === 1
+    ) {
+      consumerRpc = "consume_crm_lead_qualified";
+    }
+
+    if (!consumerRpc) {
       await scheduleRetry(client, delivery, "UNSUPPORTED_CONSUMER", summary);
       continue;
     }
 
-    const consumed = await client.rpc("consume_sales_deal_won", {
+    const consumed = await client.rpc(consumerRpc, {
       p_delivery_id: delivery.delivery_id,
       p_lock_token: delivery.lock_token,
     });
