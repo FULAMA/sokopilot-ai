@@ -28,6 +28,7 @@ begin
 end $tenant_manager$;
 
 insert into public.organization_modules(org_id,module_code,is_enabled,enabled_by,enabled_at) values
+ ('aaaaaaaa-7100-7100-8100-000000000001','crm',true,'71000000-0000-4000-8000-000000000001',now()),
  ('aaaaaaaa-7100-7100-8100-000000000001','sales',true,'71000000-0000-4000-8000-000000000001',now()),
  ('aaaaaaaa-7100-7100-8100-000000000001','finance',true,'71000000-0000-4000-8000-000000000001',now());
 
@@ -38,6 +39,19 @@ insert into public.organization_memberships(org_id,user_id,role) values
 insert into public.module_event_subscriptions(org_id,subscriber_module,event_type,created_by)
 values ('aaaaaaaa-7100-7100-8100-000000000001','finance','sales.deal.won',
  '71000000-0000-4000-8000-000000000001');
+
+-- Source lead required by the tenant-scoped Sales source reference added in migration 0007.
+insert into public.leads(
+ id,org_id,full_name,phone,status,created_by,updated_by
+) values (
+ '73000000-0000-4000-8000-000000000003',
+ 'aaaaaaaa-7100-7100-8100-000000000001',
+ 'CRM Customer',
+ '+243000000001',
+ 'new',
+ '71000000-0000-4000-8000-000000000001',
+ '71000000-0000-4000-8000-000000000001'
+);
 
 set local role service_role;
 do $$
