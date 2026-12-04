@@ -4,12 +4,15 @@ on:
   pull_request:
     branches:
       - feat/crm-sales-finance-slice
+      - feat/automation-action-catalog-v1
       - feat/rbac-domain-events
       - feat/server-event-worker
+      - feat/crm-follow-up-automation-executor
   push:
     branches:
       - feat/server-event-worker
       - feat/crm-qualified-sales-opportunity
+      - feat/crm-follow-up-automation-executor
 
 jobs:
   deno:

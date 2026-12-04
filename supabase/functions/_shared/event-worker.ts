@@ -58,7 +58,6 @@ async function scheduleRetry(
   } else if (data === "failed") {
     summary.retried += 1;
   } else {
-    // A stale lease is not ours to mutate. Another worker may have reclaimed it.
     summary.staleLeases += 1;
   }
 }
@@ -100,6 +99,12 @@ export async function processBatch(client: RpcClient): Promise<WorkerSummary> {
       delivery.event_version === 1
     ) {
       consumerRpc = "consume_crm_lead_qualified";
+    } else if (
+      delivery.subscriber_module === "automations" &&
+      delivery.event_type === "crm.lead.qualified" &&
+      delivery.event_version === 1
+    ) {
+      consumerRpc = "consume_automation_crm_lead_qualified";
     }
 
     if (!consumerRpc) {
@@ -118,10 +123,8 @@ export async function processBatch(client: RpcClient): Promise<WorkerSummary> {
     }
 
     if (consumed.data === true) {
-      // The database consumer atomically commits its business record and acknowledges the lease.
       summary.processed += 1;
     } else {
-      // The lease is stale or was already acknowledged. Never retry with an old token.
       summary.staleLeases += 1;
     }
   }
