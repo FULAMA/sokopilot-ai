@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 
-import { createSupabaseContext } from "@supabase/server";
+import { withOAuthProtectedResource, withSupabase } from "@supabase/server";
+import { pipeline } from "@supabase/middleware";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -36,7 +37,10 @@ function jsonError(message: string, status: number): Response {
   );
 }
 
-Deno.serve(async (request: Request): Promise<Response> => {
+Deno.serve(
+  pipeline(
+    [withOAuthProtectedResource(), withSupabase({ auth: "user" })],
+    async (request: Request, { supabase }): Promise<Response> => {
   if (request.method === "OPTIONS") {
     return withCors(new Response(null, { status: 204 }));
   }
@@ -45,16 +49,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonError("METHOD_NOT_ALLOWED", 405);
   }
 
-  // MCP calls are always scoped to a verified Supabase user. Never use the
-  // service-role client in this endpoint: all reads must pass through RLS.
-  const { data: context, error } = await createSupabaseContext(request, {
-    auth: "user",
-  });
-
-  if (error || !context?.supabase) {
-    return jsonError("UNAUTHORIZED", 401);
-  }
-
+  // withSupabase verifies the OAuth/Supabase user token and supplies an
+  // RLS-scoped client. Never use the service-role client in this endpoint.
   const server = new McpServer({
     name: "sokopilot-mcp",
     version: "0.1.0",
@@ -65,7 +61,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     "List the organizations where the authenticated user has an active membership. Returns organization IDs that can be passed to get_organization_context. This tool is read-only.",
     {},
     async () => {
-      const db = context.supabase;
+      const db = supabase;
       const { data: memberships, error: membershipsError } = await db
         .from("organization_memberships")
         .select("org_id,role")
@@ -140,7 +136,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       ),
     },
     async ({ organization_id }) => {
-      const db = context.supabase;
+      const db = supabase;
 
       const { data: membership, error: membershipError } = await db
         .from("organization_memberships")
@@ -275,4 +271,5 @@ Deno.serve(async (request: Request): Promise<Response> => {
     console.error("sokopilot_mcp_request_failed");
     return jsonError("MCP_REQUEST_FAILED", 500);
   }
-});
+  ),
+);
