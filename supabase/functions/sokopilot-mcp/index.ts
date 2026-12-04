@@ -61,6 +61,77 @@ Deno.serve(async (request: Request): Promise<Response> => {
   });
 
   server.tool(
+    "list_my_organizations",
+    "List the organizations where the authenticated user has an active membership. Returns organization IDs that can be passed to get_organization_context. This tool is read-only.",
+    {},
+    async () => {
+      const db = context.supabase;
+      const { data: memberships, error: membershipsError } = await db
+        .from("organization_memberships")
+        .select("org_id,role")
+        .eq("is_active", true);
+
+      if (membershipsError) {
+        return {
+          isError: true,
+          content: [{
+            type: "text" as const,
+            text: "Organization list is temporarily unavailable.",
+          }],
+        };
+      }
+
+      if (!memberships?.length) {
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify([]) }],
+        };
+      }
+
+      const organizationIds = memberships.map(
+        (membership: { org_id: string }) => membership.org_id,
+      );
+      const { data: organizations, error: organizationsError } = await db
+        .from("organizations")
+        .select("id,name,slug,city,country_code,timezone,default_currency")
+        .in("id", organizationIds);
+
+      if (organizationsError) {
+        return {
+          isError: true,
+          content: [{
+            type: "text" as const,
+            text: "Organization list is temporarily unavailable.",
+          }],
+        };
+      }
+
+      const rolesByOrganization = new Map(
+        memberships.map((membership: { org_id: string; role: string }) => [
+          membership.org_id,
+          membership.role,
+        ]),
+      );
+
+      const result = (organizations ?? []).map((organization: {
+        id: string;
+        name: string;
+        slug: string;
+        city: string;
+        country_code: string;
+        timezone: string;
+        default_currency: string;
+      }) => ({
+        ...organization,
+        membership_role: rolesByOrganization.get(organization.id),
+      }));
+
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify(result) }],
+      };
+    },
+  );
+
+  server.tool(
     "get_organization_context",
     "Read the authenticated user's organization profile, active business sectors, and enabled modules. The caller must be an active member of the requested organization. This tool is read-only.",
     {
