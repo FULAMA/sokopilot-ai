@@ -49,6 +49,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0008_automation_execution_foundation.sql
       - name: Apply versioned automation action catalog
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0009_automation_action_catalog.sql
+      - name: Apply CRM follow-up automation executor
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0010_crm_follow_up_automation_executor.sql
       - name: Verify schema and security controls
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/verify_schema.sql
       - name: Run two-tenant RLS regression tests
@@ -67,3 +69,5 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/automation_execution_foundation.sql
       - name: Run automation action catalog tests
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/automation_action_catalog.sql
+      - name: Run CRM follow-up automation executor tests
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/crm_follow_up_automation_executor.sql
