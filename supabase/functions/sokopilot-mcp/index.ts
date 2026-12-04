@@ -135,7 +135,7 @@ Deno.serve(
             "UUID of an organization the authenticated user actively belongs to.",
           ),
         },
-        async ({ organization_id }) => {
+        async ({ organization_id }: { organization_id: string }) => {
           const db = supabase;
 
           const { data: membership, error: membershipError } = await db
