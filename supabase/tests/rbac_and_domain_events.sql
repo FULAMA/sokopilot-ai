@@ -17,7 +17,7 @@ insert into public.organization_memberships(org_id,user_id,role) values
  ('bbbbbbbb-5200-5200-8200-000000000002','52000000-0000-4000-8000-000000000002','owner');
 
 set local role service_role;
-do $
+do $rbac_version$
 begin
  begin
   insert into public.integration_outbox(
@@ -29,7 +29,7 @@ begin
   raise exception 'An unregistered event version must be rejected';
  exception when foreign_key_violation then null;
  end;
-end $;
+end $rbac_version$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','53000000-0000-4000-8000-000000000003',true);
