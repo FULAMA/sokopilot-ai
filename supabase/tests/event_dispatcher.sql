@@ -95,7 +95,7 @@ begin
     '{"lead_id":"lead-002","created_at":"2026-12-04T12:01:00Z"}','dispatcher-test-event-0002'
   ) returning id into v_event_id;
 
-  select id,lock_token into v_delivery_id,v_lock_token
+  select delivery_id,lock_token into v_delivery_id,v_lock_token
   from public.claim_module_event_deliveries(10,300);
   if v_delivery_id is null then
     raise exception 'Second delivery should be claimable';
