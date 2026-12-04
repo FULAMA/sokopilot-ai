@@ -4,6 +4,7 @@ The `sokopilot-mcp` Supabase Edge Function exposes a remote MCP endpoint over St
 
 ## Current tool surface
 
+- `list_my_organizations()`: discover organizations where the caller has an active membership, including IDs and membership roles.
 - `get_organization_context(organization_id)`: read-only organization profile, the caller's active membership role, configured business sectors, and enabled modules.
 
 ## Security model
