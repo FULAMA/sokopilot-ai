@@ -58,4 +58,5 @@ begin
 end $;
 -- Fixtures are rolled back to keep the shared CI database clean.
 -- The trigger-backed role bootstrap is exercised by tenant creation below.
+-- Outbox validation remains restricted to the server-side worker.
 rollback;
