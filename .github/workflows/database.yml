@@ -1,4 +1,4 @@
-name: PostgreSQL migration tests
+name: PostgreSQL migration and module contract tests
 
 on:
   pull_request:
