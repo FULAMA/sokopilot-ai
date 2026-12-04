@@ -6,10 +6,12 @@ on:
       - feat/crm-sales-finance-slice
       - feat/rbac-domain-events
       - feat/server-event-worker
+      - feat/crm-qualified-sales-opportunity
   push:
     branches:
       - feat/server-event-worker
       - feat/crm-qualified-sales-opportunity
+      - feat/sokopilot-mcp-server
 
 jobs:
   deno:
@@ -25,6 +27,8 @@ jobs:
         run: deno lint supabase/functions
       - name: Type check
         run: deno check supabase/functions/dispatch-events/index.ts
+      - name: Type check MCP server
+        run: deno check supabase/functions/sokopilot-mcp/index.ts
       - name: Type check worker tests
         run: deno check supabase/functions/_shared/event-worker_test.ts
       - name: Unit tests
