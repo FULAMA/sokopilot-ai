@@ -10,6 +10,20 @@ on conflict(code) do update set
  module_code=excluded.module_code,resource=excluded.resource,action=excluded.action,
  description=excluded.description,is_sensitive=excluded.is_sensitive;
 
+-- Backfill permissions for organizations and system roles created before this migration.
+insert into public.role_permissions(org_id,role_id,permission_code)
+select r.org_id,r.id,p.code
+from public.organization_roles r
+join public.permission_catalog p
+  on p.code in ('finance.invoice_drafts.read','finance.invoice_drafts.create')
+where r.code in ('owner','manager')
+on conflict do nothing;
+insert into public.role_permissions(org_id,role_id,permission_code)
+select r.org_id,r.id,'finance.invoice_drafts.approve'
+from public.organization_roles r
+where r.code='owner'
+on conflict do nothing;
+
 create table public.sales_deals (
  id uuid primary key default gen_random_uuid(),
  org_id uuid not null references public.organizations(id) on delete cascade,
@@ -110,7 +124,7 @@ create or replace function private.emit_sales_deal_won()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
- if new.status='won' and (tg_op='INSERT' or old.status is distinct from 'won') then
+ if new.status='won' and coalesce((to_jsonb(old)->>'status') is distinct from 'won',true) then
   insert into public.integration_outbox(
    org_id,event_type,event_version,producer_module,aggregate_type,aggregate_id,
    payload,idempotency_key
