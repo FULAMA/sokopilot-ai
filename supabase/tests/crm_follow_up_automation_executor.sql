@@ -89,7 +89,12 @@ begin
     raise exception 'Automation delivery should be consumed';
   end if;
 
-  select count(*),min(id) into v_task_count,v_task_id
+  select count(*) into v_task_count
+  from public.follow_up_tasks
+  where org_id='aaaaaaaa-8100-8100-8100-000000000081'
+    and lead_id=v_lead_id;
+
+  select id into v_task_id
   from public.follow_up_tasks
   where org_id='aaaaaaaa-8100-8100-8100-000000000081'
     and lead_id=v_lead_id;
