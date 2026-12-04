@@ -56,4 +56,5 @@ begin
  exception when insufficient_privilege then null;
  end;
 end $;
+-- Fixtures are rolled back to keep the shared CI database clean.
 rollback;
