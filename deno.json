@@ -1,6 +1,9 @@
 {
   "nodeModulesDir": "auto",
   "imports": {
-    "@supabase/server": "npm:@supabase/server@1.10.0"
+    "@supabase/server": "npm:@supabase/server@1.10.0",
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.2",
+    "zod": "npm:zod@3.25.76",
+    "@supabase/middleware": "npm:@supabase/middleware@1.0.0"
   }
 }
