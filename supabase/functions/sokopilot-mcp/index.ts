@@ -1,13 +1,15 @@
+/// <reference lib="deno.ns" />
+
 import { createSupabaseContext } from "@supabase/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, content-type, mcp-session-id, mcp-protocol-version, last-event-id",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Expose-Headers": "mcp-session-id, mcp-protocol-version",
   "Vary": "Origin",
 };
@@ -39,7 +41,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return withCors(new Response(null, { status: 204 }));
   }
 
-  if (!["GET", "POST", "DELETE"].includes(request.method)) {
+  if (request.method !== "POST") {
     return jsonError("METHOD_NOT_ALLOWED", 405);
   }
 
@@ -190,8 +192,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // A fresh server and transport are created for every request. This avoids
   // reusing a stateless transport across HTTP requests and keeps tenant context
   // isolated to the authenticated request.
-  const transport = new StreamableHTTPServerTransport({
+  const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
+    enableJsonResponse: true,
   });
 
   try {
