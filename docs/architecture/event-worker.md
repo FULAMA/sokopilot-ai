@@ -1,0 +1,38 @@
+# Worker serveur des événements
+
+## Fonction
+
+`supabase/functions/dispatch-events/index.ts` est le point d'entrée HTTP du worker. Il accepte uniquement POST et exige une clé secrète Supabase nommée **worker** via `@supabase/server@1.10.0` (`auth: "secret:worker"`). La vérification JWT de la passerelle est désactivée pour permettre l'authentification par clé secrète ; l'authentification est alors assurée dans le handler par le SDK.
+
+Aucune clé secrète ni clé de service n'est intégrée au dépôt ou au frontend.
+
+## Cycle d'exécution
+
+1. Le worker réclame au maximum 25 livraisons, avec un bail de 300 secondes.
+2. PostgreSQL attribue un jeton de bail unique via `claim_module_event_deliveries`.
+3. Le routeur accepte uniquement `finance + sales.deal.won + version 1`.
+4. Le consommateur SQL `consume_sales_deal_won` crée le brouillon Finance et marque la livraison comme traitée dans la même transaction.
+5. Une erreur de consommateur est transformée en code stable et transmise à `retry_module_event_delivery`.
+6. Un contrat sans consommateur est réessayé puis placé en dead-letter selon la politique existante.
+7. Un bail périmé n'est jamais acquitté ni réessayé par un ancien worker.
+
+Les payloads, erreurs SQL détaillées et identifiants clients ne sont pas renvoyés dans la réponse HTTP ni dans les logs applicatifs.
+
+## Configuration à effectuer dans Supabase
+
+1. Déployer la fonction `dispatch-events` depuis le dépôt.
+2. Dans **Settings → API Keys**, créer une clé secrète nommée `worker`.
+3. Ne jamais copier cette clé dans Vite, React, les variables `VITE_*`, ou un dépôt.
+4. Configurer un ordonnanceur de confiance pour appeler `POST /functions/v1/dispatch-events` avec la clé dans l'en-tête `apikey`.
+5. Surveiller les livraisons `failed` et `dead_letter` et définir une procédure de rejeu contrôlé.
+
+La planification automatique par `pg_cron`/Vault n'est volontairement pas activée par une migration : les secrets et le projet Supabase cible ne sont pas configurés dans ce dépôt, et aucun changement hébergé n'a été autorisé. La documentation Supabase recommande l'utilisation de Vault pour les appels planifiés. Voir [Scheduling Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions).
+
+## Validation locale et CI
+
+- `deno fmt --check supabase/functions`
+- `deno lint supabase/functions`
+- `deno check supabase/functions/dispatch-events/index.ts`
+- `deno test --allow-none supabase/functions/_shared/event-worker_test.ts`
+
+Le workflow GitHub exécute ces contrôles sur la branche du worker. Les tests unitaires utilisent un client RPC simulé ; les tests PostgreSQL de la migration 0006 restent la preuve du comportement SQL réel. Aucun déploiement hébergé n'est réalisé par cette PR.
