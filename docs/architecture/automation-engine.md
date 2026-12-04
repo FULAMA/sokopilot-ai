@@ -43,10 +43,22 @@ Les transitions seront contrôlées par des fonctions serveur dans la tranche d'
 
 La migration remplace les anciennes politiques de gestion basées uniquement sur `app_role` par la permission sensible du RBAC. Les règles, exécutions et modules restent tenant-scoped. L'historique est append-only depuis le navigateur. Aucun SQL dynamique, URL libre, script utilisateur ou nom de fonction arbitraire ne sera exécutable depuis `configuration`.
 
+## Catalogue d'actions autorisées — migration 0009
+
+La table `automation_action_catalog` est un registre versionné et allowlisté :
+- code d'action et version ;
+- module propriétaire ;
+- permission RBAC requise, référencée dans `permission_catalog` ;
+- niveau de risque (`low`, `medium`, `high`, `critical`) ;
+- réversibilité ;
+- politique d'approbation (`not_required`, `human`, `dual_control`) ;
+- disponibilité (`planned`, `available`, `disabled`).
+
+Les premières entrées CRM, Sales, Finance et Marketing sont volontairement `planned`. Le paiement est `disabled`, critique et soumis à une double validation. Aucune action n'est marquée `available` tant qu'un exécuteur serveur testé n'existe pas. Le catalogue est lisible par les utilisateurs authentifiés, mais modifiable uniquement par le rôle serveur. Les actions ne contiennent ni SQL, ni URL, ni script, ni nom de fonction fourni par l'utilisateur.
+
 ## Suite de livraison
 
-1. Catalogue versionné d'actions autorisées, avec module propriétaire, permissions requises, réversibilité et niveau d'approbation.
-2. Consommateur serveur qui crée les exécutions à partir d'événements versionnés.
-3. Exécuteur allowlisté et transitions atomiques, idempotentes et auditées.
-4. File d'approbation humaine et interface de suivi simple.
-5. Tests de rejeu, concurrence, bail expiré, isolation tenant, permission insuffisante et refus d'action sensible.
+1. Consommateur serveur qui crée les exécutions à partir d'événements versionnés.
+2. Exécuteur allowlisté et transitions atomiques, idempotentes et auditées.
+3. File d'approbation humaine et interface de suivi simple.
+4. Tests de rejeu, concurrence, bail expiré, isolation tenant, permission insuffisante et refus d'action sensible.
