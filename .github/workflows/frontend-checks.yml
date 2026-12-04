@@ -9,6 +9,7 @@ on:
       - feat/sokopilot-mcp-server
 
 jobs:
+  # Deno Edge Function sources are checked by the dedicated Deno workflow.
   frontend:
     runs-on: ubuntu-latest
     steps:
