@@ -31,6 +31,16 @@ begin
  if not exists(select 1 from public.domain_event_catalog where event_type='sales.deal.won') then
   raise exception 'Expected sales event contract to exist';
  end if;
+ begin
+  insert into public.integration_outbox(
+   org_id,event_type,event_version,producer_module,aggregate_type,aggregate_id,payload,idempotency_key
+  ) values (
+   'aaaaaaaa-5100-5100-8100-000000000001','crm.lead.created',2,'crm','lead','version-2',
+   '{"lead_id":"version-2","created_at":"2026-12-04T12:00:00Z"}','rbac-version-2-invalid'
+  );
+  raise exception 'An unregistered event version must be rejected';
+ exception when foreign_key_violation then null;
+ end;
  if has_table_privilege(current_user,'public.integration_outbox','SELECT') then
   raise exception 'Browser role must not have SELECT privilege on the integration outbox';
  end if;
