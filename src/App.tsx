@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityItem,
+  AutomationRule,
   Campaign,
   DemoRepositoryState,
   FollowUpTask,
@@ -217,6 +218,27 @@ export default function App() {
     });
   };
 
+  const handleCreateAutomationRule = (rule: AutomationRule) => {
+    setState((prev) => {
+      const next: DemoRepositoryState = {
+        ...prev,
+        automations: [rule, ...prev.automations],
+        automationAudit: [
+          {
+            id: `aud-${Date.now()}`,
+            ruleName: rule.name,
+            status: 'Brouillon créé (Démo)',
+            note: 'Règle enregistrée localement. Elle ne pilote pas encore le moteur backend.',
+            timestamp: new Date().toISOString(),
+          },
+          ...prev.automationAudit,
+        ],
+      };
+      if (!saveRepositoryState(next)) return prev;
+      return next;
+    });
+  };
+
   const handleSaveSettings = (
     settings: OrganizationSettings,
     memberId?: string,
@@ -313,6 +335,7 @@ export default function App() {
               <AutomatisationsView
                 state={state}
                 onToggleRule={handleToggleAutomationRule}
+                onCreateRule={handleCreateAutomationRule}
               />
             )}
 
