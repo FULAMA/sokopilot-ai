@@ -36,7 +36,7 @@ begin
  end if;
 end $$;
 select set_config('request.jwt.claim.sub','54000000-0000-4000-8000-000000000004',true);
-do $
+do $$
 declare v_custom_role uuid;
 begin
  insert into public.organization_roles(org_id,code,name,created_by)
@@ -55,7 +55,7 @@ begin
   raise exception 'Manager unexpectedly assigned the owner role';
  exception when insufficient_privilege then null;
  end;
-end $;
+end $$;
 -- Fixtures are rolled back to keep the shared CI database clean.
 -- The trigger-backed role bootstrap is exercised by tenant creation below.
 -- Outbox validation remains restricted to the server-side worker.
