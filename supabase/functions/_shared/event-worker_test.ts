@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals } from "@std/assert";
 import {
   processBatch,
   type RpcClient,
@@ -12,12 +12,12 @@ function mockClient(
   calls: Call[],
 ): RpcClient {
   return {
-    async rpc(name, args) {
+    rpc(name, args) {
       calls.push({ name, args });
       const queue = responses[name] ?? [];
       const result = queue.shift();
-      if (!result) throw new Error("Unexpected RPC: " + name);
-      return result;
+      if (!result) return Promise.reject(new Error("Unexpected RPC: " + name));
+      return Promise.resolve(result);
     },
   };
 }
